@@ -1,0 +1,8 @@
+flask>=3.0.0
+flask-socketio>=5.3.6
+simple-websocket>=1.0.0
+meshtastic>=2.3.14
+pyserial>=3.5
+requests>=2.28.0
+bleak>=0.21.0
+pypubsub>=4.0.3

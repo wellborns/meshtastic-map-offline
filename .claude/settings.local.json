@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -c \":*)",
+      "Bash(chmod +x \"C:/Users/sheld/Downloads/Mesh/run.sh\")",
+      "Bash(find /c/Users/sheld/Downloads/Mesh -type f -name *map* -o -name *location* -o -name *gps* -o -name *geo*)"
+    ]
+  }
+}

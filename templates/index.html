@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Meshtastic Map</title>
+  <link rel="stylesheet" href="/assets/leaflet.css"/>
+  <link rel="stylesheet" href="/static/app.css"/>
+</head>
+<body>
+
+<div id="layout">
+
+  <!-- ── Map ─────────────────────────────────────────────────────────── -->
+  <div id="map-wrap">
+    <div id="map"></div>
+
+    <!-- Map overlay buttons -->
+    <div id="map-controls">
+      <button class="map-btn" id="fit-btn">⊡ Fit Nodes</button>
+      <button class="map-btn" id="dl-btn">⬇ Download Tiles</button>
+    </div>
+
+    <!-- Location search bar -->
+    <div id="location-bar">
+      <input type="text" id="location-input" placeholder="Search address or lat, lon…" autocomplete="off" spellcheck="false"/>
+      <button id="location-go" class="loc-btn" title="Go to location">→</button>
+      <button id="location-gps" class="loc-btn" title="Use my GPS location">⊕</button>
+    </div>
+
+    <!-- Draw-mode hint banner -->
+    <div id="draw-hint">
+      Click and drag to select an area for tile download &nbsp;·&nbsp; <kbd>Esc</kbd> to cancel
+    </div>
+
+    <!-- Tile download progress bar (bottom of map) -->
+    <div id="dl-progress-bar">
+      <div id="dl-prog-fill"></div>
+      <span id="dl-prog-text">Starting…</span>
+      <button id="dl-cancel-prog">✕ Cancel</button>
+    </div>
+  </div>
+
+  <!-- ── Sidebar ──────────────────────────────────────────────────────── -->
+  <div id="sidebar">
+
+    <!-- Status / connect -->
+    <div id="status-bar">
+      <div id="status-dot" class="dot offline"></div>
+      <span id="status-text">Not connected</span>
+      <button id="connect-btn">Connect</button>
+    </div>
+
+    <!-- Tabs -->
+    <div id="tab-bar">
+      <div class="tab active" data-tab="nodes">Nodes</div>
+      <div class="tab" data-tab="markers">Markers</div>
+    </div>
+
+    <!-- Tab panels -->
+    <div id="tab-content">
+      <div class="panel active" data-panel="nodes">
+        <div class="list-panel" id="node-list">
+          <p class="empty-msg">Connect to a node to see the mesh</p>
+        </div>
+      </div>
+      <div class="panel" data-panel="markers">
+        <div class="list-panel" id="marker-list">
+          <p class="empty-msg">Right-click the map to add a marker</p>
+        </div>
+      </div>
+      <!-- Channel chat panels added dynamically -->
+    </div>
+  </div>
+</div>
+
+<!-- ── Context menu ───────────────────────────────────────────────────── -->
+<div id="ctx-menu">
+  <div id="ctx-add-marker">📌 Add marker here</div>
+</div>
+
+<!-- ── Connect modal ──────────────────────────────────────────────────── -->
+<div class="modal-overlay" id="connect-modal">
+  <div class="modal">
+    <h2>Connect to Meshtastic Node</h2>
+
+    <div class="method-row">
+      <div class="method-btn active" data-method="usb">🔌 USB</div>
+      <div class="method-btn" data-method="wifi">📡 WiFi</div>
+      <div class="method-btn" data-method="ble">🔷 Bluetooth</div>
+    </div>
+
+    <!-- USB -->
+    <div class="method-page active" data-method="usb">
+      <label>
+        Serial port
+        <div style="display:flex;gap:6px;margin-top:5px">
+          <select id="port-select" style="flex:1"><option>Loading…</option></select>
+          <button class="btn-secondary" id="refresh-ports" style="padding:0 12px">↻</button>
+        </div>
+      </label>
+      <p style="color:var(--fg3);font-size:12px;margin-top:4px">
+        Windows: COM3, COM4 · Linux: /dev/ttyUSB0, /dev/ttyACM0
+      </p>
+    </div>
+
+    <!-- WiFi -->
+    <div class="method-page" data-method="wifi">
+      <label>
+        Node IP address or hostname
+        <input type="text" id="wifi-host" placeholder="192.168.1.100" style="margin-top:5px"/>
+      </label>
+      <label style="margin-top:10px">
+        TCP port
+        <input type="number" id="wifi-port" value="4403" min="1" max="65535" style="margin-top:5px"/>
+      </label>
+    </div>
+
+    <!-- BLE -->
+    <div class="method-page" data-method="ble">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <span style="font-size:12px;color:var(--fg2)">Nearby BLE devices</span>
+        <button class="btn-secondary" id="scan-ble">Scan (5 s)</button>
+      </div>
+      <div class="ble-list" id="ble-list">
+        <div class="ble-item" style="color:var(--fg3)">Click Scan to find devices</div>
+      </div>
+      <label style="margin-top:10px">
+        BLE address
+        <input type="text" id="ble-addr" placeholder="AA:BB:CC:DD:EE:FF" style="margin-top:5px"/>
+      </label>
+    </div>
+
+    <div class="modal-btns">
+      <button class="btn-secondary" id="modal-cancel">Cancel</button>
+      <button class="btn-primary" id="modal-connect">Connect</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Add marker modal ────────────────────────────────────────────────── -->
+<div class="modal-overlay" id="add-marker-modal">
+  <div class="modal">
+    <h2>📌 Add Marker</h2>
+    <p style="font-size:12px;color:var(--fg3)" id="marker-lat-lon"></p>
+    <input type="hidden" id="marker-lat-hidden"/>
+    <input type="hidden" id="marker-lon-hidden"/>
+    <label>
+      Label
+      <input type="text" id="marker-label" placeholder="e.g. Base Camp, Gate…" style="margin-top:5px"/>
+    </label>
+    <label>
+      Color
+      <div class="color-row" id="add-color-row" style="margin-top:5px"></div>
+    </label>
+    <div class="modal-btns">
+      <button class="btn-secondary" id="add-marker-cancel">Cancel</button>
+      <button class="btn-primary" id="add-marker-save">Add Marker</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Edit marker modal ───────────────────────────────────────────────── -->
+<div class="modal-overlay" id="edit-marker-modal">
+  <div class="modal">
+    <h2>Edit Marker</h2>
+    <label>
+      Label
+      <input type="text" id="edit-marker-label" placeholder="Marker name" style="margin-top:5px"/>
+    </label>
+    <label>
+      Color
+      <div class="color-row" id="edit-color-row" style="margin-top:5px"></div>
+    </label>
+    <div class="modal-btns">
+      <button class="btn-secondary" id="edit-marker-cancel">Cancel</button>
+      <button class="btn-primary" id="edit-marker-save">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Tile download modal ─────────────────────────────────────────────── -->
+<div class="modal-overlay" id="tile-dl-modal">
+  <div class="modal">
+    <h2>⬇ Download Tiles</h2>
+
+    <div>
+      <div style="font-size:11px;color:var(--fg3);margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px">Selected area</div>
+      <div id="dl-bounds-text" style="font-family:monospace;font-size:12px;color:var(--fg2);
+           background:var(--bg2);padding:8px;border-radius:6px;word-break:break-all"></div>
+    </div>
+
+    <label>
+      Detail level
+      <select id="dl-zoom-preset" style="margin-top:5px"></select>
+    </label>
+
+    <div id="dl-custom-zoom-row" style="display:none;gap:10px">
+      <label style="flex:1">
+        Min zoom
+        <input type="number" id="dl-z0" value="0" min="0" max="19" style="margin-top:5px"/>
+      </label>
+      <label style="flex:1">
+        Max zoom
+        <input type="number" id="dl-z1" value="14" min="0" max="19" style="margin-top:5px"/>
+      </label>
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0">
+      <span style="font-size:12px;color:var(--fg3)">Estimated tiles:</span>
+      <span id="dl-estimate" style="font-weight:700;font-size:14px">—</span>
+    </div>
+
+    <p style="font-size:11px;color:var(--fg3);line-height:1.5;margin-top:-4px">
+      Higher zoom = more detail but much more storage &amp; time.<br>
+      Street-level (0–14) for a city is typically 50–300 MB.
+    </p>
+
+    <div class="modal-btns">
+      <button class="btn-secondary" id="dl-cancel-btn">Cancel</button>
+      <button class="btn-primary" id="dl-start-btn">Start Download</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Scripts ──────────────────────────────────────────────────────────── -->
+<script src="/assets/leaflet.js"></script>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
